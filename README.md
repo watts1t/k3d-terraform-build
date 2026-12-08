@@ -1,4 +1,4 @@
-# Create a Local k3s Cluster (Terraform + k3d)
+# Create a Local k3s Cluster (Terraform + k3d) with Promethius
 
 Provisions a local Kubernetes cluster using **k3s** (via **k3d**, k3s-in-Docker)
 and deploys:
