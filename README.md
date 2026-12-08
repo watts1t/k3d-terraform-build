@@ -1,4 +1,4 @@
-# Create a Local k3s Cluster (Terraform + k3d)
+# Create a Local k3s Cluster (Terraform + k3d) with Promethius and Grafana
 
 Provisions a local Kubernetes cluster using **k3s** (via **k3d**, k3s-in-Docker)
 and deploys:
@@ -19,7 +19,7 @@ Logs and metrics share a single **Grafana** (deployed as part of
 `kube-prometheus-stack`), with both Prometheus and Loki pre-configured as
 datasources.
 
-## Prerequisites
+## Prerequisites - IMPORTANT!
 
 Install on the host machine (this cluster runs in Docker, not a VM):
 
