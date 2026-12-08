@@ -19,7 +19,7 @@ Logs and metrics share a single **Grafana** (deployed as part of
 `kube-prometheus-stack`), with both Prometheus and Loki pre-configured as
 datasources.
 
-## Prerequisites
+## Prerequisites - IMPORTANT!
 
 Install on the host machine (this cluster runs in Docker, not a VM):
 
