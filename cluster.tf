@@ -1,8 +1,8 @@
 # ---------------------------------------------------------------------------
 # Local k3s cluster, provisioned via k3d (k3s-in-Docker).
 #
-# We disable k3d's bundled Traefik because we install ingress-nginx ourselves
-# in ingress.tf, so there's a single, explicit ingress controller.
+# We disable k3d's bundled Traefik because we install and configure Traefik
+# with Gateway API support through Helm in gateway.tf.
 # ---------------------------------------------------------------------------
 
 resource "null_resource" "preflight" {

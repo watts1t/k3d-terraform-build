@@ -3,8 +3,8 @@
 Provisions a local Kubernetes cluster using **k3s** (via **k3d**, k3s-in-Docker)
 and deploys:
 
-- **Ingress** — `ingress-nginx`, exposed on your host via k3d's built-in
-  load balancer (default ports `8080`/`8443`).
+- **Gateway API** — Traefik implements Gateway API and is exposed on your host
+  via k3d's built-in load balancer (default ports `8080`/`8443`).
 - **Logging** — `loki-stack` (Loki + Promtail DaemonSet), with Promtail
   shipping every pod's logs to Loki.
 - **Metrics** — `kube-prometheus-stack` (Prometheus Operator + Prometheus +
@@ -28,30 +28,34 @@ Install on the host machine (this cluster runs in Docker, not a VM):
 - [kubectl](https://kubernetes.io/docs/tasks/tools/)
 - Terraform >= 1.5
 
-## Why a two-stage apply
+## Why a staged apply
 
 Terraform normally configures all providers before any resource runs. Here,
 the `kubernetes`/`helm` providers need a kubeconfig file that doesn't exist
 until the cluster itself has been created by `null_resource.k3d_cluster`.
-The cleanest way to handle this chicken-and-egg problem is to apply in two
-steps:
+The Kubernetes provider also needs the Gateway API CRDs installed before it
+can plan `HTTPRoute` resources, so bootstrap in three steps:
 
 ```bash
 # 1. Create the k3d/k3s cluster and write its kubeconfig
 terraform apply -target=null_resource.k3d_cluster
 
-# 2. Deploy ingress, logging, and storage into it
+# 2. Install Gateway API CRDs
+terraform apply -target=null_resource.gateway_api_crds
+
+# 3. Deploy the Gateway API controller, routes, logging, and storage
 terraform apply
 ```
 
-Subsequent `terraform apply` runs (e.g. after changing Helm values) only
-need step 2, since the cluster and kubeconfig already exist.
+Subsequent `terraform apply` runs (e.g. after changing Helm values) only need
+step 3, since the cluster, kubeconfig, and Gateway API CRDs already exist.
 
 ## Usage
 
 ```bash
 terraform init
 terraform apply -target=null_resource.k3d_cluster
+terraform apply -target=null_resource.gateway_api_crds
 terraform apply
 
 export KUBECONFIG=$(terraform output -raw kubeconfig_path)
@@ -65,7 +69,9 @@ Check the outputs for URLs:
 terraform output
 ```
 
-- Ingress base URL: `http://localhost:8080`
+- Gateway API base URL: `http://localhost:8080`
+- The cluster forwards host port `8443` to port 443, but no HTTPS Gateway
+  listener or certificate is configured by default.
 - Grafana: `http://grafana.local.test:8080` (add
   `127.0.0.1 grafana.local.test` to `/etc/hosts`), login `admin` /
   the value of `var.grafana_admin_password`.
@@ -86,30 +92,35 @@ kubectl -n metrics port-forward svc/kube-prometheus-grafana 3000:80
 kubectl -n metrics port-forward svc/kube-prometheus-kube-prome-prometheus 9090:9090
 ```
 
-## Deploying your own app behind the ingress
+## Exposing your app with Gateway API
 
 ```hcl
-resource "kubernetes_ingress_v1" "my_app" {
-  metadata {
-    name      = "my-app"
-    namespace = "default"
-  }
-  spec {
-    ingress_class_name = "nginx"
-    rule {
-      host = "my-app.local.test"
-      http {
-        path {
-          path      = "/"
-          path_type = "Prefix"
-          backend {
-            service {
-              name = "my-app-service"
-              port { number = 80 }
-            }
+resource "kubernetes_manifest" "my_app_route" {
+  manifest = {
+    apiVersion = "gateway.networking.k8s.io/v1"
+    kind       = "HTTPRoute"
+    metadata = {
+      name      = "my-app"
+      namespace = "default"
+    }
+    spec = {
+      parentRefs = [{
+        name      = "traefik"
+        namespace = "gateway-system"
+      }]
+      hostnames = ["my-app.local.test"]
+      rules = [{
+        matches = [{
+          path = {
+            type  = "PathPrefix"
+            value = "/"
           }
-        }
-      }
+        }]
+        backendRefs = [{
+          name = "my-app-service"
+          port = 80
+        }]
+      }]
     }
   }
 }
@@ -151,7 +162,8 @@ resource "kubernetes_manifest" "my_app_service_monitor" {
 |---|---|---|
 | `cluster_name` | `local-k3s` | k3d cluster name |
 | `servers` / `agents` | `1` / `2` | k3s control-plane / worker node count |
-| `http_port` / `https_port` | `8080` / `8443` | Host ports mapped to ingress |
+| `http_port` / `https_port` | `8080` / `8443` | Host ports mapped to Gateway API |
+| `gateway_namespace` | `gateway-system` | Namespace for the Traefik Gateway API controller |
 | `enable_longhorn` | `false` | Deploy Longhorn alongside local-path |
 | `grafana_admin_password` | `admin` | Grafana login (change this!) |
 | `metrics_retention` | `7d` | How long Prometheus retains metrics |

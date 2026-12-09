@@ -8,13 +8,13 @@ output "kubeconfig_path" {
   value       = var.kubeconfig_path
 }
 
-output "ingress_http_url" {
-  description = "Base URL for HTTP ingress traffic on the host machine"
+output "gateway_http_url" {
+  description = "Base URL for HTTP Gateway API traffic on the host machine"
   value       = "http://localhost:${var.http_port}"
 }
 
-output "ingress_https_url" {
-  description = "Base URL for HTTPS ingress traffic on the host machine"
+output "gateway_https_url" {
+  description = "HTTPS endpoint; requires an HTTPS Gateway listener and certificate"
   value       = "https://localhost:${var.https_port}"
 }
 

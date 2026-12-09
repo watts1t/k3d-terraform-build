@@ -49,7 +49,7 @@ resource "helm_release" "loki_stack" {
   timeout = 600
 
   depends_on = [
-    helm_release.ingress_nginx,
+    helm_release.traefik,
     kubernetes_annotations.local_path_default
   ]
 }

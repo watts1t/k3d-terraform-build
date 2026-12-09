@@ -93,80 +93,73 @@ resource "helm_release" "kube_prometheus_stack" {
   timeout = 600
 
   depends_on = [
-    helm_release.ingress_nginx,
+    helm_release.traefik,
     helm_release.loki_stack,
     kubernetes_annotations.local_path_default
   ]
 }
 
-# Ingress for Grafana (metrics + logs dashboards) at
-# http://grafana.local.test:<http_port>
-# (add "127.0.0.1 grafana.local.test" to /etc/hosts to use the hostname).
-resource "kubernetes_ingress_v1" "grafana" {
-  depends_on = [helm_release.kube_prometheus_stack]
-
-  metadata {
-    name      = "grafana"
-    namespace = kubernetes_namespace.metrics.metadata[0].name
-    annotations = {
-      "nginx.ingress.kubernetes.io/ssl-redirect" = "false"
+# Gateway API routes for Grafana (metrics + logs) and Prometheus.
+resource "kubernetes_manifest" "grafana_route" {
+  manifest = {
+    apiVersion = "gateway.networking.k8s.io/v1"
+    kind       = "HTTPRoute"
+    metadata = {
+      name      = "grafana"
+      namespace = var.metrics_namespace
     }
-  }
-
-  spec {
-    ingress_class_name = "nginx"
-
-    rule {
-      host = "grafana.local.test"
-      http {
-        path {
-          path      = "/"
-          path_type = "Prefix"
-          backend {
-            service {
-              name = "kube-prometheus-grafana"
-              port {
-                number = 80
-              }
-            }
+    spec = {
+      parentRefs = [{
+        name      = "traefik"
+        namespace = var.gateway_namespace
+      }]
+      hostnames = ["grafana.local.test"]
+      rules = [{
+        matches = [{
+          path = {
+            type  = "PathPrefix"
+            value = "/"
           }
-        }
-      }
+        }]
+        backendRefs = [{
+          name = "kube-prometheus-grafana"
+          port = 80
+        }]
+      }]
     }
   }
+
+  depends_on = [helm_release.kube_prometheus_stack, helm_release.traefik]
 }
 
-# Ingress for the Prometheus UI at http://prometheus.local.test:<http_port>
-resource "kubernetes_ingress_v1" "prometheus" {
-  depends_on = [helm_release.kube_prometheus_stack]
-
-  metadata {
-    name      = "prometheus"
-    namespace = kubernetes_namespace.metrics.metadata[0].name
-    annotations = {
-      "nginx.ingress.kubernetes.io/ssl-redirect" = "false"
+resource "kubernetes_manifest" "prometheus_route" {
+  manifest = {
+    apiVersion = "gateway.networking.k8s.io/v1"
+    kind       = "HTTPRoute"
+    metadata = {
+      name      = "prometheus"
+      namespace = var.metrics_namespace
     }
-  }
-
-  spec {
-    ingress_class_name = "nginx"
-
-    rule {
-      host = "prometheus.local.test"
-      http {
-        path {
-          path      = "/"
-          path_type = "Prefix"
-          backend {
-            service {
-              name = "kube-prometheus-kube-prome-prometheus"
-              port {
-                number = 9090
-              }
-            }
+    spec = {
+      parentRefs = [{
+        name      = "traefik"
+        namespace = var.gateway_namespace
+      }]
+      hostnames = ["prometheus.local.test"]
+      rules = [{
+        matches = [{
+          path = {
+            type  = "PathPrefix"
+            value = "/"
           }
-        }
-      }
+        }]
+        backendRefs = [{
+          name = "kube-prometheus-kube-prome-prometheus"
+          port = 9090
+        }]
+      }]
     }
   }
+
+  depends_on = [helm_release.kube_prometheus_stack, helm_release.traefik]
 }

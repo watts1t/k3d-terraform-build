@@ -17,13 +17,13 @@ variable "agents" {
 }
 
 variable "http_port" {
-  description = "Host port mapped to the cluster's ingress on port 80"
+  description = "Host port mapped to the cluster's Gateway API listener on port 80"
   type        = number
   default     = 8080
 }
 
 variable "https_port" {
-  description = "Host port mapped to the cluster's ingress on port 443"
+  description = "Host port mapped to the cluster's Gateway API listener on port 443"
   type        = number
   default     = 8443
 }
@@ -58,10 +58,10 @@ variable "logging_namespace" {
   default     = "logging"
 }
 
-variable "ingress_namespace" {
-  description = "Namespace to deploy ingress-nginx into"
+variable "gateway_namespace" {
+  description = "Namespace to deploy the Gateway API controller into"
   type        = string
-  default     = "ingress-nginx"
+  default     = "gateway-system"
 }
 
 variable "grafana_admin_password" {
